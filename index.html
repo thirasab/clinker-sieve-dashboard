@@ -542,9 +542,9 @@
                       <span class="fw-bold text-primary" id="pct1Display">0.00 %</span>
                     </div>
                     <div>
-                      <label class="form-label small mb-1">รูปถ่าย 25 mm <span class="required-star">*</span></label>
-                      <input type="file" class="form-control form-control-sm" id="imgFile1" accept="image/*" required onchange="handleImageSelection(this, 'preview1')">
-                      <div class="img-preview-box mt-2" id="preview1"><span class="small text-danger">ยังไม่แนบรูป</span></div>
+                      <label class="form-label small mb-1">รูปถ่าย 25 mm <span class="text-muted">(ไม่บังคับ)</span></label>
+                      <input type="file" class="form-control form-control-sm" id="imgFile1" accept="image/*" onchange="handleImageSelection(this, 'preview1')">
+                      <div class="img-preview-box mt-2" id="preview1"><span class="small text-muted">ไม่บังคับ (แนบได้)</span></div>
                     </div>
                   </div>
                 </div>
@@ -562,9 +562,9 @@
                       <span class="fw-bold text-warning" id="pct2Display">0.00 %</span>
                     </div>
                     <div>
-                      <label class="form-label small mb-1">รูปถ่าย 12.5 mm <span class="required-star">*</span></label>
-                      <input type="file" class="form-control form-control-sm" id="imgFile2" accept="image/*" required onchange="handleImageSelection(this, 'preview2')">
-                      <div class="img-preview-box mt-2" id="preview2"><span class="small text-danger">ยังไม่แนบรูป</span></div>
+                      <label class="form-label small mb-1">รูปถ่าย 12.5 mm <span class="text-muted">(ไม่บังคับ)</span></label>
+                      <input type="file" class="form-control form-control-sm" id="imgFile2" accept="image/*" onchange="handleImageSelection(this, 'preview2')">
+                      <div class="img-preview-box mt-2" id="preview2"><span class="small text-muted">ไม่บังคับ (แนบได้)</span></div>
                     </div>
                   </div>
                 </div>
@@ -582,9 +582,9 @@
                       <span class="fw-bold text-success" id="pct3Display">0.00 %</span>
                     </div>
                     <div>
-                      <label class="form-label small mb-1">รูปถ่าย 5 mm <span class="required-star">*</span></label>
-                      <input type="file" class="form-control form-control-sm" id="imgFile3" accept="image/*" required onchange="handleImageSelection(this, 'preview3')">
-                      <div class="img-preview-box mt-2" id="preview3"><span class="small text-danger">ยังไม่แนบรูป</span></div>
+                      <label class="form-label small mb-1">รูปถ่าย 5 mm <span class="text-muted">(ไม่บังคับ)</span></label>
+                      <input type="file" class="form-control form-control-sm" id="imgFile3" accept="image/*" onchange="handleImageSelection(this, 'preview3')">
+                      <div class="img-preview-box mt-2" id="preview3"><span class="small text-muted">ไม่บังคับ (แนบได้)</span></div>
                     </div>
                   </div>
                 </div>
@@ -621,7 +621,7 @@
 
               <div class="d-grid">
                 <button type="submit" class="btn btn-primary btn-lg fw-bold" id="saveBtn">
-                  <i class="bi bi-cloud-arrow-up-fill me-1"></i> บันทึกข้อมูลและส่งแจ้งเตือน Telegram (3 ภาพ)
+                  <i class="bi bi-cloud-arrow-up-fill me-1"></i> บันทึกข้อมูลและส่งแจ้งเตือน Telegram (รูปไม่บังคับ)
                 </button>
               </div>
             </form>
@@ -680,7 +680,6 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('filterStartMonth').value = `${past.getFullYear()}-${pastMm}`;
   document.getElementById('filterEndMonth').value = `${yyyy}-${mm}`;
 
-  // ค่าเริ่มต้นของช่วงวันที่ Export
   document.getElementById('exportStartDate').value = `${yyyy}-${mm}-01`;
   document.getElementById('exportEndDate').value = `${yyyy}-${mm}-${dd}`;
 
@@ -1054,7 +1053,7 @@ async function handleImageSelection(input, previewId) {
     }
   } else {
     compressedImages[previewId] = null;
-    box.innerHTML = `<span class="small text-danger">ยังไม่แนบรูป</span>`;
+    box.innerHTML = `<span class="small text-muted">ไม่บังคับ (แนบได้)</span>`;
   }
 }
 
@@ -1593,11 +1592,6 @@ function triggerDownload(blob, filename) {
 async function submitForm(e) {
   e.preventDefault();
 
-  if (!compressedImages.preview1 || !compressedImages.preview2 || !compressedImages.preview3) {
-    Swal.fire('กรุณาแนบรูปภาพ', 'จำเป็นต้องแนบรูปถ่ายตะแกรงครบทั้ง 3 ชั้นก่อนบันทึก', 'warning');
-    return;
-  }
-
   const btn = document.getElementById('saveBtn');
   btn.disabled = true;
 
@@ -1613,9 +1607,9 @@ async function submitForm(e) {
       screen1: document.getElementById('weight1').value,
       screen2: document.getElementById('weight2').value,
       screen3: document.getElementById('weight3').value,
-      screen1Image: compressedImages.preview1,
-      screen2Image: compressedImages.preview2,
-      screen3Image: compressedImages.preview3
+      screen1Image: compressedImages.preview1 || "",
+      screen2Image: compressedImages.preview2 || "",
+      screen3Image: compressedImages.preview3 || ""
     }
   };
 
@@ -1636,7 +1630,7 @@ async function submitForm(e) {
   }
 
   try {
-    Swal.fire({ title: 'กำลังบันทึกข้อมูลและอัปโหลด 3 รูปภาพ...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    Swal.fire({ title: 'กำลังบันทึกข้อมูล...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
 
     const res = await fetch(API_URL, {
       method: "POST",
@@ -1670,9 +1664,9 @@ function resetForm() {
   compressedImages.preview1 = null;
   compressedImages.preview2 = null;
   compressedImages.preview3 = null;
-  document.getElementById('preview1').innerHTML = '<span class="small text-danger">ยังไม่แนบรูป</span>';
-  document.getElementById('preview2').innerHTML = '<span class="small text-danger">ยังไม่แนบรูป</span>';
-  document.getElementById('preview3').innerHTML = '<span class="small text-danger">ยังไม่แนบรูป</span>';
+  document.getElementById('preview1').innerHTML = '<span class="small text-muted">ไม่บังคับ (แนบได้)</span>';
+  document.getElementById('preview2').innerHTML = '<span class="small text-muted">ไม่บังคับ (แนบได้)</span>';
+  document.getElementById('preview3').innerHTML = '<span class="small text-muted">ไม่บังคับ (แนบได้)</span>';
   calculatePercent();
 }
 
