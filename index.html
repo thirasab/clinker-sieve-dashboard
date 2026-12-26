@@ -433,6 +433,7 @@
                 <th>% 5 mm สะสม</th>
                 <th>ฝุ่น &lt;5 mm</th>
                 <th>ผู้รายงาน</th>
+                <th>แหล่งที่มา</th>
                 <th>รูป 25mm</th>
                 <th>รูป 12.5mm</th>
                 <th>รูป 5mm</th>
@@ -440,7 +441,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr><td colspan="17" class="py-4 text-muted">กำลังโหลดข้อมูล...</td></tr>
+              <tr><td colspan="18" class="py-4 text-muted">กำลังโหลดข้อมูล...</td></tr>
             </tbody>
           </table>
         </div>
@@ -486,7 +487,7 @@
                     <option value="11">CM 11</option>
                   </select>
                 </div>
-                <div class="col-md-12">
+                <div class="col-md-6">
                   <label class="form-label small fw-bold">ผู้รายงาน <span class="required-star">*</span></label>
                   <select class="form-select" id="entryReporter" required onchange="saveDraft()">
                     <option value="" disabled selected>-- เลือกผู้รายงาน --</option>
@@ -508,6 +509,16 @@
                     <option value="ธีรศักดิ์ ทองน้อย">ธีรศักดิ์ ทองน้อย</option>
                     <option value="ธีรภัทธ อักษรไทย">ธีรภัทธ อักษรไทย</option>
                   </select>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label small fw-bold">แหล่งที่มาของปูนเม็ด <span class="text-muted">(พิมพ์เอง)</span></label>
+                  <input
+                    type="text"
+                    class="form-control"
+                    id="entryClinkerSource"
+                    placeholder="เช่น กองปูนเม็ด A, สายพาน 12, Silo 2"
+                    oninput="saveDraft()"
+                  >
                 </div>
               </div>
 
@@ -865,18 +876,19 @@ function saveDraft() {
     shift: document.getElementById('entryShift').value,
     cm: document.getElementById('entryCm').value,
     reporter: document.getElementById('entryReporter').value,
+    clinkerSource: document.getElementById('entryClinkerSource').value,
     grossWeight: document.getElementById('grossWeight').value,
     tareWeight: document.getElementById('tareWeight').value,
     screen1: document.getElementById('weight1').value,
     screen2: document.getElementById('weight2').value,
     screen3: document.getElementById('weight3').value
   };
-  localStorage.setItem('clinker_sieve_draft_v3', JSON.stringify(draft));
+  localStorage.setItem('clinker_sieve_draft_v4', JSON.stringify(draft));
   document.getElementById('draftStatusText').innerText = "บันทึกร่างอัตโนมัติแล้ว";
 }
 
 function restoreDraft() {
-  const saved = localStorage.getItem('clinker_sieve_draft_v3');
+  const saved = localStorage.getItem('clinker_sieve_draft_v4') || localStorage.getItem('clinker_sieve_draft_v3');
   if (saved) {
     try {
       const draft = JSON.parse(saved);
@@ -884,6 +896,7 @@ function restoreDraft() {
       if (draft.shift) document.getElementById('entryShift').value = draft.shift;
       if (draft.cm) document.getElementById('entryCm').value = draft.cm;
       if (draft.reporter) document.getElementById('entryReporter').value = draft.reporter;
+      if (draft.clinkerSource) document.getElementById('entryClinkerSource').value = draft.clinkerSource;
       if (draft.grossWeight) document.getElementById('grossWeight').value = draft.grossWeight;
       if (draft.tareWeight) document.getElementById('tareWeight').value = draft.tareWeight;
       if (draft.screen1) document.getElementById('weight1').value = draft.screen1;
@@ -898,6 +911,7 @@ function restoreDraft() {
 }
 
 function clearDraft() {
+  localStorage.removeItem('clinker_sieve_draft_v4');
   localStorage.removeItem('clinker_sieve_draft_v3');
   document.getElementById('draftStatusText').innerText = "ระบบ Auto-Draft พร้อมทำงาน";
 }
@@ -1424,7 +1438,7 @@ function renderTable(data) {
   tbody.innerHTML = '';
 
   if (data.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="17" class="py-4 text-muted">ไม่พบข้อมูลที่ตรงกับเงื่อนไข</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="18" class="py-4 text-muted">ไม่พบข้อมูลที่ตรงกับเงื่อนไข</td></tr>`;
     return;
   }
 
@@ -1452,6 +1466,7 @@ function renderTable(data) {
       <td><span class="${isOut3 ? 'badge-out-spec' : 'text-success fw-bold'}">${Number(row.percent3 || 0).toFixed(2)}%</span></td>
       <td class="text-danger fw-bold">${Number(row.percentFines || 0).toFixed(2)}%</td>
       <td class="small">${row.reporter}</td>
+      <td class="small text-start">${row.clinkerSource || '-'}</td>
       <td>${renderThumbCell(row.screen1Image, row.screen1Thumb, '25mm')}</td>
       <td>${renderThumbCell(row.screen2Image, row.screen2Thumb, '12.5mm')}</td>
       <td>${renderThumbCell(row.screen3Image, row.screen3Thumb, '5mm')}</td>
@@ -1521,7 +1536,7 @@ function exportTableData(type) {
     'ค้าง 25 mm (กก.)', '% 25 mm',
     'ค้าง 12.5 mm (กก.)', '% 12.5 mm สะสม',
     'ค้าง 5 mm (กก.)', '% 5 mm สะสม',
-    'ฝุ่น <5 mm (%)', 'ผู้รายงาน',
+    'ฝุ่น <5 mm (%)', 'ผู้รายงาน', 'แหล่งที่มาปูนเม็ด',
     'รูป 25mm', 'รูป 12.5mm', 'รูป 5mm'
   ];
 
@@ -1539,6 +1554,7 @@ function exportTableData(type) {
     Number(r.percent3 || 0).toFixed(2),
     Number(r.percentFines || 0).toFixed(2),
     r.reporter || '',
+    r.clinkerSource || '',
     r.screen1Image || '',
     r.screen2Image || '',
     r.screen3Image || ''
@@ -1602,6 +1618,7 @@ async function submitForm(e) {
       shift: document.getElementById('entryShift').value,
       cm: document.getElementById('entryCm').value,
       reporter: document.getElementById('entryReporter').value,
+      clinkerSource: document.getElementById('entryClinkerSource').value.trim(),
       grossWeight: document.getElementById('grossWeight').value,
       tareWeight: document.getElementById('tareWeight').value,
       screen1: document.getElementById('weight1').value,
