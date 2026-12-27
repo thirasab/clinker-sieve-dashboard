@@ -94,6 +94,12 @@
       background-color: #1e3a8a !important;
     }
 
+    /* กันคอลัมน์ ID และวันที่ตัดบรรทัด */
+    #rawDataTable td:first-child,
+    #rawDataTable td:nth-child(2) {
+      white-space: nowrap;
+    }
+
     .img-preview-box {
       width: 100%;
       height: 130px;
@@ -421,7 +427,7 @@
             <thead>
               <tr>
                 <th>ID</th>
-                <th>วันที่</th>
+                <th>วันที่ / เวลา</th>
                 <th>กะ</th>
                 <th>CM</th>
                 <th>นน.สุทธิ</th>
@@ -1191,8 +1197,43 @@ function initBenchmarkChart() {
 }
 
 // ==========================================
-// 6. DATA FETCHING, FILTERING & LAZY THUMBNAILS
+// 6. SORTING, TIME FORMAT, FETCHING & LAZY THUMBNAILS
 // ==========================================
+function formatTimeHHmm(timestamp) {
+  if (!timestamp) return '-';
+  const d = new Date(timestamp);
+  if (Number.isNaN(d.getTime())) return '-';
+  return new Intl.DateTimeFormat('th-TH', {
+    timeZone: 'Asia/Bangkok',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  }).format(d);
+}
+
+function getIdNum(id) {
+  const m = String(id || '').match(/(\d+)$/);
+  return m ? parseInt(m[1], 10) : 0;
+}
+
+function sortScreeningRows(rows) {
+  return [...rows].sort((a, b) => {
+    const tA = a.timestamp ? new Date(a.timestamp).getTime() : NaN;
+    const tB = b.timestamp ? new Date(b.timestamp).getTime() : NaN;
+    const validA = !Number.isNaN(tA) && tA > 0;
+    const validB = !Number.isNaN(tB) && tB > 0;
+
+    if (validA && validB && tB !== tA) return tB - tA;
+    if (validA !== validB) return validB ? 1 : -1;
+
+    const dA = a.date ? new Date(`${a.date}T00:00:00+07:00`).getTime() : 0;
+    const dB = b.date ? new Date(`${b.date}T00:00:00+07:00`).getTime() : 0;
+    if (dB !== dA) return dB - dA;
+
+    return getIdNum(b.id) - getIdNum(a.id);
+  });
+}
+
 async function fetchData(forceRefresh = false) {
   const cachedData = localStorage.getItem('clinker_sieve_cache');
   const cachedLimits = localStorage.getItem('clinker_limits_cache');
@@ -1200,7 +1241,7 @@ async function fetchData(forceRefresh = false) {
 
   if (cachedData && !forceRefresh) {
     try {
-      rawData = JSON.parse(cachedData);
+      rawData = sortScreeningRows(JSON.parse(cachedData));
       if (cachedLimits) currentLimits = JSON.parse(cachedLimits);
       if (cachedStandards) renderStandardsTable(JSON.parse(cachedStandards));
       updateLimitsUI();
@@ -1218,7 +1259,7 @@ async function fetchData(forceRefresh = false) {
     Swal.close();
 
     if (json.status === "success") {
-      rawData = json.data;
+      rawData = sortScreeningRows(json.data || []);
       if (json.limits) currentLimits = json.limits;
 
       localStorage.setItem('clinker_sieve_cache', JSON.stringify(rawData));
@@ -1245,7 +1286,7 @@ function getCurrentlyFilteredData() {
   const selectedCm = document.getElementById('filterCm').value;
   const startM = document.getElementById('filterStartMonth').value;
   const endM = document.getElementById('filterEndMonth').value;
-  return rawData.filter(item => {
+  const filtered = rawData.filter(item => {
     if (selectedCm !== 'all' && item.cm !== selectedCm) return false;
     if (item.date) {
       const m = item.date.substring(0, 7);
@@ -1254,6 +1295,7 @@ function getCurrentlyFilteredData() {
     }
     return true;
   });
+  return sortScreeningRows(filtered);
 }
 
 function applyFilters() {
@@ -1324,8 +1366,20 @@ function updateTrendChart(dataset = null) {
 
   document.getElementById('chartSubTitle').innerText = selectedCm === 'all' ? 'แสดงข้อมูลทุก CM' : `เฉพาะ CM ${selectedCm}`;
 
-  const sorted = [...data].sort((a, b) => new Date(a.date) - new Date(b.date));
-  trendChartInstance.data.labels = sorted.map(d => `${d.date} (CM${d.cm}/กะ${d.shift})`);
+  const sorted = [...data].sort((a, b) => {
+    const tA = a.timestamp ? new Date(a.timestamp).getTime() : NaN;
+    const tB = b.timestamp ? new Date(b.timestamp).getTime() : NaN;
+    if (!Number.isNaN(tA) && !Number.isNaN(tB) && tA !== tB) return tA - tB;
+    const dDiff = new Date(`${a.date}T00:00:00+07:00`) - new Date(`${b.date}T00:00:00+07:00`);
+    if (dDiff !== 0) return dDiff;
+    return getIdNum(a.id) - getIdNum(b.id);
+  });
+
+  trendChartInstance.data.labels = sorted.map(d => {
+    const hhmm = formatTimeHHmm(d.timestamp);
+    const timePart = hhmm === '-' ? '' : ` ${hhmm}`;
+    return `${d.date}${timePart} (CM${d.cm}/กะ${d.shift})`;
+  });
   trendChartInstance.data.datasets[0].data = sorted.map(d => d.percent1);
   trendChartInstance.data.datasets[1].data = sorted.map(d => d.percent2);
   trendChartInstance.data.datasets[2].data = sorted.map(d => d.percent3 || 0);
@@ -1433,11 +1487,12 @@ function initThumbLazyLoader() {
 }
 
 function renderTable(data) {
+  const sortedData = sortScreeningRows(data || []);
   const tbody = document.querySelector('#rawDataTable tbody');
-  document.getElementById('tableRecordCount').innerText = `พบ ${data.length} รายการ`;
+  document.getElementById('tableRecordCount').innerText = `พบ ${sortedData.length} รายการ`;
   tbody.innerHTML = '';
 
-  if (data.length === 0) {
+  if (sortedData.length === 0) {
     tbody.innerHTML = `<tr><td colspan="18" class="py-4 text-muted">ไม่พบข้อมูลที่ตรงกับเงื่อนไข</td></tr>`;
     return;
   }
@@ -1446,15 +1501,19 @@ function renderTable(data) {
   const val12_5 = currentLimits.max12_5mm || currentLimits.maxHalfInch || 30.0;
   const val5 = currentLimits.min5mm || 85.0;
 
-  data.forEach(row => {
+  sortedData.forEach(row => {
     const isOut1 = row.percent1 > val25;
     const isOut2 = row.percent2 > val12_5;
     const isOut3 = (row.percent3 || 0) < val5;
+    const timeText = formatTimeHHmm(row.timestamp);
 
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td class="fw-semibold text-secondary">${row.id}</td>
-      <td>${row.date}</td>
+      <td>
+        <div class="fw-medium">${row.date}</div>
+        <div class="small text-muted">${timeText === '-' ? '-' : `${timeText} น.`}</div>
+      </td>
       <td><span class="badge bg-secondary">กะ ${row.shift}</span></td>
       <td><span class="badge bg-primary">CM ${row.cm}</span></td>
       <td>${Number(row.netWeight || 0).toFixed(2)}</td>
@@ -1532,7 +1591,7 @@ function exportTableData(type) {
   }
 
   const headers = [
-    'ID', 'วันที่', 'กะ', 'CM', 'น้ำหนักสุทธิ (กก.)',
+    'ID', 'วันที่', 'เวลาบันทึก', 'กะ', 'CM', 'น้ำหนักสุทธิ (กก.)',
     'ค้าง 25 mm (กก.)', '% 25 mm',
     'ค้าง 12.5 mm (กก.)', '% 12.5 mm สะสม',
     'ค้าง 5 mm (กก.)', '% 5 mm สะสม',
@@ -1543,6 +1602,7 @@ function exportTableData(type) {
   const dataRows = rows.map(r => [
     r.id || '',
     r.date || '',
+    formatTimeHHmm(r.timestamp),
     r.shift || '',
     r.cm || '',
     Number(r.netWeight || 0).toFixed(2),
